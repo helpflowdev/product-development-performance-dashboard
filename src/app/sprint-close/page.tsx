@@ -5,6 +5,7 @@ import Link from 'next/link';
 import { Card } from '@/components/ui/Card';
 import { SelectDropdown } from '@/components/ui/SelectDropdown';
 import { decisionKey, isActionable, shortSprintName } from '@/lib/sprint-close-engine';
+import { notifySyncDone } from '@/lib/sync-freshness';
 import { SprintMeta } from '@/types/sprint';
 import {
   CloseAction,
@@ -306,6 +307,7 @@ export default function SprintClosePage() {
       }
     }
     setSyncing(false);
+    notifySyncDone(); // refresh the "last synced" notice
   }
 
   const counts = plan?.counts;

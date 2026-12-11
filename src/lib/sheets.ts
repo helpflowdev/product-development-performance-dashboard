@@ -492,6 +492,39 @@ export async function getLastSync(sprintName: string): Promise<LastSync | null> 
   }
 }
 
+export interface LatestSync extends LastSync {
+  sprint: string;
+}
+
+/**
+ * The most recent successful sync of any sprint (the app-wide "last synced"
+ * notice), or null when none is recorded or the Sync Log can't be read. Never
+ * throws — every page shows this, so it must not break one.
+ */
+export async function getLatestSync(): Promise<LatestSync | null> {
+  try {
+    const sheets = google.sheets({ version: 'v4', auth: getReadAuth() });
+    const res = await sheets.spreadsheets.values.get({
+      spreadsheetId: process.env.GOOGLE_SHEET_ID!,
+      range: `${SYNC_LOG}!A${SYNC_LOG_FIRST_SPRINT_ROW}:C`,
+    });
+    let latest: LatestSync | null = null;
+    for (const r of res.data.values ?? []) {
+      const sprint = String(r[0] ?? '').trim();
+      const at = String(r[1] ?? '');
+      const t = Date.parse(at);
+      if (!sprint || Number.isNaN(t)) continue;
+      if (!latest || t > Date.parse(latest.at)) {
+        latest = { sprint, at, trigger: String(r[2] ?? '') };
+      }
+    }
+    return latest;
+  } catch (err) {
+    console.warn('[sheets] Could not read the Sync Log:', String(err));
+    return null;
+  }
+}
+
 // ─── Sprint Close Log tab: what each end-of-sprint run did ───────────────────
 
 /**

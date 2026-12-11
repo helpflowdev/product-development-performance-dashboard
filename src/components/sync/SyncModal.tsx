@@ -3,6 +3,7 @@
 import { useState, useEffect, useRef, useCallback } from 'react';
 import { SelectDropdown } from '@/components/ui/SelectDropdown';
 import { SyncResult } from '@/types/sync';
+import { notifySyncDone } from '@/lib/sync-freshness';
 
 interface SyncModalProps {
   isOpen: boolean;
@@ -137,6 +138,7 @@ export function SyncModal({ isOpen, onClose }: SyncModalProps) {
               addLog('Sync complete!', 'success');
               setResult(parsed as SyncResult);
               setSyncStatus('success');
+              notifySyncDone(); // refresh the "last synced" notice
             } else if (eventType === 'error') {
               receivedTerminalEvent = true;
               addLog(parsed.error || 'Unknown error', 'error');

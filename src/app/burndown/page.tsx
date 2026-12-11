@@ -11,19 +11,8 @@ import { BurndownChart } from '@/components/burndown/BurndownChart';
 import { BurndownTable } from '@/components/burndown/BurndownTable';
 import { QALogPanel } from '@/components/burndown/QALogPanel';
 import { BurndownInfoButton } from '@/components/burndown/BurndownInfoButton';
+import { STALE_AFTER_MIN, formatAge } from '@/lib/sync-freshness';
 
-/**
- * Past this, the scheduled sync (every 3 hours, see .github/workflows/scheduled-sync.yml) has missed a
- * run — an hour of slack on top of the normal gap.
- */
-const STALE_AFTER_MIN = 240;
-
-function formatAge(minutes: number): string {
-  if (minutes < 1) return 'just now';
-  if (minutes < 60) return `${minutes} min ago`;
-  if (minutes < 48 * 60) return `${Math.round(minutes / 60)} h ago`;
-  return `${Math.round(minutes / (24 * 60))} days ago`;
-}
 
 /**
  * How old the sheet data behind this chart is. The burndown only knows what the

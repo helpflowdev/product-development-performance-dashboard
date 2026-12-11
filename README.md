@@ -76,6 +76,15 @@ old, so a missed sync shows instead of looking like missing work.
 Only tasks that are members of the sprint project are synced. A subtask under a
 sprint task isn't synced unless it is also added to the sprint project itself.
 
+Every page shows a **last synced** notice at the top (the most recent sync of any
+sprint, from the Sync Log), amber after 4 hours like the burndown's line.
+
+## Version
+
+The sidebar shows a date-based version: the deploy date in PST plus the short
+commit, e.g. `v2026.12.11 · a5472f1` (hover for the deploy time). It is set at
+build time in `next.config.ts`, so every deploy updates it on its own.
+
 ## Sprint Close (end of sprint)
 
 Sorts a finished sprint's tasks, then the Sprint Summary is posted. Rules (in

@@ -34,6 +34,13 @@ export function Sidebar() {
           Performance Dashboard
         </h1>
         <p className="text-sm text-slate-300 mt-1">Product Development Metrics</p>
+        {/* Date-based version (deploy date, PST), set at build time in next.config.ts. */}
+        <p
+          className="mt-1 text-xs text-slate-400"
+          title={`Deployed ${process.env.APP_DEPLOYED_AT} · commit ${process.env.APP_COMMIT}`}
+        >
+          Version {process.env.APP_VERSION} · {process.env.APP_COMMIT}
+        </p>
       </div>
 
       {/* Navigation */}
