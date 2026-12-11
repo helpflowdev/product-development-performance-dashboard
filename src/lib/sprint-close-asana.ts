@@ -49,7 +49,8 @@ import {
 
 type LogFn = (message: string) => void;
 
-const RECURRING = /\((?:DT|WT|ST)\)/i;
+/** Recurring markers: daily, weekly, sprintly, monthly. (MT) confirmed 2026-12-10. */
+const RECURRING = /\((?:DT|WT|ST|MT)\)/i;
 const SPRINT_NAME_IN_TEXT = /Sprint #\d{4}\.Q\d\.S\d+[^()]*\(\d{4}-\d{4}\)/g;
 const IN_PROGRESS_STATUS = /^(in progress|wip)$/i;
 

@@ -14,7 +14,7 @@ import {
  * From the Use Case "Automate End-of-Sprint Reporting and Task Management"
  * (Asana 1221121152274898), checked in this order:
  *   1. Completed                → stays in the sprint (counted in the report).
- *   2. Recurring (DT/WT/ST)     → each open instance MOVES to the sprint whose
+ *   2. Recurring (DT/WT/ST/MT)  → each open instance MOVES to the sprint whose
  *                                 dates include its due date. An instance due
  *                                 inside the closing sprint was missed: it stays
  *                                 as incomplete. No due date → review.

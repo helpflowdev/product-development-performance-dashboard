@@ -25,7 +25,7 @@ export interface CloseTaskFacts {
   assignee: string;
   completed: boolean;
   dueOn: string | null; // YYYY-MM-DD
-  recurring: boolean; // title has (DT) / (WT) / (ST)
+  recurring: boolean; // title has (DT) / (WT) / (ST) / (MT)
   isSubtask: boolean;
   /** Section the task sits in within the closing sprint (kept when it moves). */
   sectionName: string | null;

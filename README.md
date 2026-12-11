@@ -83,7 +83,7 @@ Sorts a finished sprint's tasks, then the Sprint Summary is posted. Rules (in
 Reporting and Task Management"), checked in this order:
 
 1. **Completed** — stays in the sprint.
-2. **Recurring (DT)/(WT)/(ST)** — each open instance moves to the sprint whose dates
+2. **Recurring (DT)/(WT)/(ST)/(MT)** — each open instance moves to the sprint whose dates
    include its due date. One due inside the closing sprint was missed and stays as
    incomplete; one with no due date goes to review.
 3. **Already in a later sprint** — nothing to do.
