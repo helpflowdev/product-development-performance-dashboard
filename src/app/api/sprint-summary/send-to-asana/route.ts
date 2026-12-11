@@ -3,6 +3,7 @@ import { fetchSheetRows } from '@/lib/sheets';
 import { mapRowsToSprintRows } from '@/lib/row-mapper';
 import { computeSprintSummary } from '@/lib/sprint-summary-engine';
 import { sendSprintSummaryToAsana } from '@/lib/sprint-summary-asana';
+import { loadSprintCloseReportLists, recordSummaryPosted } from '@/lib/sprint-close-report';
 
 export const runtime = 'nodejs';
 export const maxDuration = 60;
@@ -39,11 +40,15 @@ export async function POST(request: NextRequest): Promise<NextResponse> {
     // focus summary is reviewed/edited narrative text — use what the operator saw.
     const focus = body.focusSummary?.trim();
     summary.focusSummary = focus ? focus : null;
+    summary.sprintClose = await loadSprintCloseReportLists(sprintId);
     const result = await sendSprintSummaryToAsana(summary);
 
     if (!result.success) {
       return NextResponse.json(result, { status: 502 });
     }
+    // Lets the scheduled run know the summary is out (manual sends are never
+    // blocked by this — re-sending stays available).
+    await recordSummaryPosted(sprintId, `manual ${new Date().toISOString()}`, result.taskUrl);
     return NextResponse.json(result);
   } catch (error) {
     console.error('[POST /api/sprint-summary/send-to-asana]', error);

@@ -22,7 +22,9 @@ import {
  * parent), posts the metrics + per-assignee breakdown as a rich-text comment
  * (rich so its cc: line can @mention the collaborators), then posts the
  * Completed / Carried-Over / Incomplete / Mid-Sprint / Next-Sprint lists as
- * rich-text comments with hyperlinked titles grouped per assignee.
+ * rich-text comments with hyperlinked titles grouped per assignee. When the
+ * end-of-sprint close ran, its Moved / Needs Review / Failed lists are posted
+ * after the Incomplete list.
  */
 
 /** Standing parent task the summary subtask is created under ("DEV - End of Sprint Summary"). */
@@ -83,6 +85,17 @@ function buildSummaryLines(summary: SprintSummaryResponse): string[] {
     `Plotted Tasks: ${summary.plottedCount}`,
     `Carried Over to Next Sprint: ${summary.carriedOverCount}`,
   );
+  // From the end-of-sprint close (moved tasks are no longer in the sprint, so
+  // they are not in the counts above).
+  if (summary.sprintClose) {
+    lines.push(
+      `Moved to Another Sprint: ${summary.sprintClose.movedCount}`,
+      `Needs Manual Review: ${summary.sprintClose.reviewCount}`,
+    );
+    if (summary.sprintClose.failedCount > 0) {
+      lines.push(`Failed Moves: ${summary.sprintClose.failedCount}`);
+    }
+  }
   // Said outright so a lower plotted count than Asana shows isn't a mystery.
   if (summary.midSprintCount > 0) {
     lines.push(
@@ -218,6 +231,13 @@ export async function sendSprintSummaryToAsana(
       { label: 'Completed Tasks', groups: summary.completedTasks },
       { label: 'Carried Over to Next Sprint', groups: summary.carriedOverTasks },
       { label: 'Incomplete (Not Carried Over)', groups: summary.incompleteTasks },
+      ...(summary.sprintClose
+        ? [
+            { label: 'Moved to Another Sprint', groups: summary.sprintClose.movedTasks },
+            { label: 'Needs Manual Review', groups: summary.sprintClose.reviewTasks },
+            { label: 'Failed Moves', groups: summary.sprintClose.failedTasks },
+          ]
+        : []),
       {
         label: `Mid-Sprint Additions — not counted in completion rate (${summary.midSprintCompletedCount} of ${summary.midSprintCount} complete)`,
         groups: summary.midSprintTasks,

@@ -491,3 +491,148 @@ export async function getLastSync(sprintName: string): Promise<LastSync | null> 
     return null;
   }
 }
+
+// ─── Sprint Close Log tab: what each end-of-sprint run did ───────────────────
+
+/**
+ * One row per task the sprint close acted on (or flagged), plus marker rows:
+ *   PREVIEW         — a scheduled preview-only run (counts in Detail).
+ *   APPLY COMPLETE  — every move/carry-over for the sprint was processed.
+ *   SUMMARY POSTED  — the Sprint Summary went to Asana (Link = the subtask).
+ * The Sprint Summary report reads its Moved / Needs review / Failed lists from
+ * here, because moved tasks are no longer in the sprint's synced rows. The
+ * markers keep the scheduled run from closing or posting the same sprint twice.
+ */
+const CLOSE_LOG_SHEET = 'Sprint Close Log';
+const CLOSE_LOG = `'${CLOSE_LOG_SHEET}'`;
+const CLOSE_LOG_HEADER = [
+  'Logged (UTC)',
+  'Sprint',
+  'Run',
+  'Task GID',
+  'Task',
+  'Link',
+  'Assignee',
+  'Action',
+  'From',
+  'To',
+  'Result',
+  'Detail',
+];
+
+export interface SprintCloseLogRow {
+  loggedAt: string; // ISO, UTC
+  sprint: string;
+  run: string; // e.g. "scheduled 2026-12-18T02:00:04Z" / "manual …"
+  taskGid: string;
+  task: string;
+  link: string;
+  assignee: string;
+  action: string; // move | carry-over | review | PREVIEW | APPLY COMPLETE | SUMMARY POSTED
+  from: string;
+  to: string;
+  result: string; // done | skipped | failed | flagged | ''
+  detail: string;
+}
+
+export const CLOSE_LOG_MARKER = {
+  preview: 'PREVIEW',
+  applyComplete: 'APPLY COMPLETE',
+  summaryPosted: 'SUMMARY POSTED',
+} as const;
+
+let closeLogReady = false; // per server instance
+
+/** Create the Sprint Close Log tab (header row) if it doesn't exist yet. */
+async function ensureCloseLogSheet(sheets: sheets_v4.Sheets): Promise<void> {
+  if (closeLogReady) return;
+  const spreadsheetId = process.env.GOOGLE_SHEET_ID!;
+  const meta = await sheets.spreadsheets.get({
+    spreadsheetId,
+    fields: 'sheets.properties.title',
+  });
+  const exists = meta.data.sheets?.some((s) => s.properties?.title === CLOSE_LOG_SHEET);
+  if (!exists) {
+    try {
+      await sheets.spreadsheets.batchUpdate({
+        spreadsheetId,
+        requestBody: { requests: [{ addSheet: { properties: { title: CLOSE_LOG_SHEET } } }] },
+      });
+    } catch (err) {
+      if (!/already exists/i.test(String(err))) throw err;
+    }
+    await sheets.spreadsheets.values.update({
+      spreadsheetId,
+      range: `${CLOSE_LOG}!A1:L1`,
+      valueInputOption: 'RAW',
+      requestBody: { values: [CLOSE_LOG_HEADER] },
+    });
+  }
+  closeLogReady = true;
+}
+
+/** Append rows to the Sprint Close Log (creates the tab on first use). */
+export async function appendSprintCloseLog(rows: SprintCloseLogRow[]): Promise<void> {
+  if (rows.length === 0) return;
+  const sheets = getWriteClient();
+  await ensureCloseLogSheet(sheets);
+  await sheets.spreadsheets.values.append({
+    spreadsheetId: process.env.GOOGLE_SHEET_ID!,
+    range: `${CLOSE_LOG}!A:L`,
+    valueInputOption: 'RAW',
+    insertDataOption: 'INSERT_ROWS',
+    requestBody: {
+      values: rows.map((r) => [
+        r.loggedAt,
+        r.sprint,
+        r.run,
+        r.taskGid,
+        r.task,
+        r.link,
+        r.assignee,
+        r.action,
+        r.from,
+        r.to,
+        r.result,
+        r.detail,
+      ]),
+    },
+  });
+}
+
+/**
+ * The Sprint Close Log rows for one sprint, oldest first. Returns [] when the
+ * tab doesn't exist yet; any other read error throws, so a caller deciding
+ * "already closed?" never mistakes a failed read for "not closed".
+ */
+export async function readSprintCloseLog(sprintName: string): Promise<SprintCloseLogRow[]> {
+  const sheets = google.sheets({ version: 'v4', auth: getReadAuth() });
+  let values: string[][];
+  try {
+    const res = await sheets.spreadsheets.values.get({
+      spreadsheetId: process.env.GOOGLE_SHEET_ID!,
+      range: `${CLOSE_LOG}!A2:L`,
+    });
+    values = (res.data.values ?? []) as string[][];
+  } catch (err) {
+    if (/Unable to parse range/i.test(String(err))) return []; // tab not created yet
+    throw err;
+  }
+  const target = sprintName.trim();
+  return values
+    .filter((r) => String(r[1] ?? '').trim() === target)
+    .map((r) => ({
+      loggedAt: String(r[0] ?? ''),
+      sprint: String(r[1] ?? ''),
+      run: String(r[2] ?? ''),
+      taskGid: String(r[3] ?? ''),
+      task: String(r[4] ?? ''),
+      link: String(r[5] ?? ''),
+      assignee: String(r[6] ?? ''),
+      action: String(r[7] ?? ''),
+      from: String(r[8] ?? ''),
+      to: String(r[9] ?? ''),
+      result: String(r[10] ?? ''),
+      detail: String(r[11] ?? ''),
+    }));
+}

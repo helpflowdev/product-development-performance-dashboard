@@ -48,6 +48,9 @@ TIMEZONE=Etc/GMT+8                   # PST (UTC-8, no DST; the sign is inverted 
 
 # Scheduled sync (recommended)
 CRON_SECRET=<random string>          # when set, /api/cron/* needs "Authorization: Bearer <it>"; add the same value as the GitHub repo secret CRON_SECRET
+
+# Sprint Close (required to apply moves; preview works without it)
+SPRINT_CLOSE_PASSCODE=<random string> # typed on the Sprint Close page to apply; add the same value as the GitHub repo secret SPRINT_CLOSE_PASSCODE
 ```
 
 ## Asana → sheet sync
@@ -72,6 +75,42 @@ old, so a missed sync shows instead of looking like missing work.
 
 Only tasks that are members of the sprint project are synced. A subtask under a
 sprint task isn't synced unless it is also added to the sprint project itself.
+
+## Sprint Close (end of sprint)
+
+Sorts a finished sprint's tasks, then the Sprint Summary is posted. Rules (in
+`src/lib/sprint-close-engine.ts`, from the Use Case "Automate End-of-Sprint
+Reporting and Task Management"), checked in this order:
+
+1. **Completed** — stays in the sprint.
+2. **Recurring (DT)/(WT)/(ST)** — each open instance moves to the sprint whose dates
+   include its due date. One due inside the closing sprint was missed and stays as
+   incomplete; one with no due date goes to review.
+3. **Already in a later sprint** — nothing to do.
+4. **Started** (comments, Hrs Actual > 0, Status "In progress", a subtask done or
+   with hours) **or was in an earlier sprint** — carried over: added to the next
+   sprint and kept in this one.
+5. **Not started, due after the sprint ends** — moved to the sprint of its due date.
+6. **Anything else** (no due date, not started but due within the sprint, no
+   sprint covers the due date) — listed for manual review, left untouched.
+
+Moves add the task to the new sprint before removing it from the old one, keep
+its section when the new sprint has one with the same name, never add a task
+twice, and skip any task that changed since the plan was made. Each action is
+written to a **Sprint Close Log** tab in the sheet; the Sprint Summary reads its
+Moved / Needs Manual Review / Failed Moves lists from there.
+
+- **Scheduled** (`.github/workflows/sprint-close.yml`) — the day after a sprint
+  ends, 6:00 PM PST: close the sprint, sync both sprints, post the Sprint Summary
+  (AI focus note as written). The repo variable `SPRINT_CLOSE_MODE` sets the mode:
+  `preview` (default) only logs what it would do; `apply` does it. Each sprint is
+  closed and reported once; a missed run catches up within 3 days.
+- **Manual** — the Sprint Close page: preview, apply with the passcode, sync both
+  sprints, then send from the Sprint Summary page. Sending by hand always works,
+  so an auto-created summary can be deleted and sent again.
+
+Sprint projects must be named `Sprint #YYYY.Qn.Sn (MMDD-MMDD)` and be in the
+(dept) Development team to be found.
 
 ### Gemini model selection
 

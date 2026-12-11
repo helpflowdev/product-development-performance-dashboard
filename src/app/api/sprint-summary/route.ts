@@ -7,6 +7,7 @@ import {
 } from '@/lib/sprint-summary-engine';
 import { generateFocusSummary } from '@/lib/sprint-focus-summary';
 import { withMidSprintNote } from '@/lib/mid-sprint';
+import { loadSprintCloseReportLists } from '@/lib/sprint-close-report';
 
 export const runtime = 'nodejs';
 export const maxDuration = 60;
@@ -38,10 +39,13 @@ export async function POST(request: NextRequest): Promise<NextResponse> {
 
     // AI focus summary from non-recurring task titles. Never throws — surfaces a
     // reason in focusSummaryError when generation fails so it isn't silent.
-    const focus = await generateFocusSummary(
-      sprintId,
-      getNonRecurringTaskTitles(sprintRows, sprintId),
-    );
+    // The sprint-close lists (moved / review / failed) come from the Sprint
+    // Close Log; read it while the AI draft is generated.
+    const [focus, sprintClose] = await Promise.all([
+      generateFocusSummary(sprintId, getNonRecurringTaskTitles(sprintRows, sprintId)),
+      loadSprintCloseReportLists(sprintId),
+    ]);
+    summary.sprintClose = sprintClose;
     // When the sprint has mid-sprint additions, the draft ends with a fixed note
     // saying they're listed separately and not counted (the AI isn't told).
     summary.focusSummary = withMidSprintNote(

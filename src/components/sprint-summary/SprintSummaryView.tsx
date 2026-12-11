@@ -229,6 +229,30 @@ export function SprintSummaryView({ summary }: SprintSummaryViewProps) {
           defaultOpen
         />
       )}
+      {summary.sprintClose && (
+        <>
+          <GroupedTaskList
+            title="Moved to Another Sprint (sprint close)"
+            groups={summary.sprintClose.movedTasks}
+            accent="text-cyan-400"
+            defaultOpen
+          />
+          <GroupedTaskList
+            title="Needs Manual Review (sprint close)"
+            groups={summary.sprintClose.reviewTasks}
+            accent="text-rose-400"
+            defaultOpen
+          />
+          {summary.sprintClose.failedCount > 0 && (
+            <GroupedTaskList
+              title="Failed Moves (sprint close)"
+              groups={summary.sprintClose.failedTasks}
+              accent="text-red-400"
+              defaultOpen
+            />
+          )}
+        </>
+      )}
       {summary.midSprintCount > 0 && (
         <GroupedTaskList
           title={`Mid-Sprint Additions — not counted (${summary.midSprintCompletedCount} complete)`}

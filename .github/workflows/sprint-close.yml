@@ -1,0 +1,115 @@
+# End-of-sprint close + Sprint Summary, once per sprint: the day after a sprint
+# ends, at 6:00 PM PST (02:00 UTC). See src/lib/sprint-close-scheduled.ts.
+#
+# Runs every day; the dashboard decides whether a sprint ended yesterday (or in
+# the two days before, to catch up a missed run) and does nothing otherwise.
+#
+#   1. Close the sprint  /api/cron/close-sprint?mode=...
+#        preview: work out the moves and log a PREVIEW line in the sheet's
+#                 Sprint Close Log; nothing changes. Apply it on the Sprint
+#                 Close page, then sync and send the summary from the dashboard.
+#        apply:   move / carry over the tasks (repeated until done).
+#   2. Sync both sprints  (the existing /api/cron/sync-*-sprint endpoints)
+#   3. Post the Sprint Summary  /api/cron/sprint-summary
+#   Steps 2–3 only run once the close has been applied.
+#
+# Mode: the repository variable SPRINT_CLOSE_MODE ("preview" or "apply";
+# anything else, or unset, means preview). A manual run picks its own mode.
+# Secrets: CRON_SECRET (if set in Vercel) and SPRINT_CLOSE_PASSCODE (same value
+# as in Vercel; needed for apply).
+#
+# GitHub may start scheduled runs some minutes late, and disables scheduled
+# workflows in public repos after 60 days without repository activity.
+name: Sprint close and summary
+
+on:
+  schedule:
+    - cron: '0 2 * * *'
+  workflow_dispatch:
+    inputs:
+      mode:
+        description: preview changes nothing; apply moves tasks, syncs and posts the summary
+        type: choice
+        options: [preview, apply]
+        default: preview
+
+concurrency:
+  group: sprint-close
+  cancel-in-progress: false
+
+permissions: {}
+
+jobs:
+  close:
+    # Only the deploy repo — never forks or mirrors.
+    if: github.repository == 'helpflowdev/product-development-performance-dashboard'
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - name: Close the sprint, sync both sprints, post the summary
+        env:
+          BASE_URL: https://pd-performance-dash.vercel.app
+          CRON_SECRET: ${{ secrets.CRON_SECRET }}
+          PASSCODE: ${{ secrets.SPRINT_CLOSE_PASSCODE }}
+          MODE: ${{ github.event_name == 'workflow_dispatch' && inputs.mode || vars.SPRINT_CLOSE_MODE || 'preview' }}
+        run: |
+          set -euo pipefail
+          if [ "$MODE" != "apply" ]; then MODE=preview; fi
+          echo "mode=$MODE"
+
+          auth=()
+          if [ -n "$CRON_SECRET" ]; then auth=(-H "Authorization: Bearer $CRON_SECRET"); fi
+
+          # call <path> [extra curl args] -> body in resp.json, prints the HTTP code
+          call() {
+            local path="$1"; shift
+            curl -sS -o resp.json -w '%{http_code}' --max-time 120 "${auth[@]}" "$@" "$BASE_URL$path" || echo 000
+          }
+          field() { jq -r "$1 // empty" resp.json 2>/dev/null || true; }
+
+          # 1. Close. Summaries only in the log: the logs of a public repo are public.
+          state=pending
+          for i in 1 2 3 4 5 6; do
+            if [ "$MODE" = apply ]; then
+              code=$(call "/api/cron/close-sprint?mode=apply" -H "x-sprint-close-passcode: $PASSCODE")
+            else
+              code=$(call "/api/cron/close-sprint?mode=preview")
+            fi
+            echo "close: HTTP $code"
+            jq -c '{sprint, mode, skipped, reason, done, counts, readyForSummary, error}' resp.json 2>/dev/null \
+              || head -c 300 resp.json || true
+            test "$code" = 200
+            if [ "$(field .readyForSummary)" = true ]; then state=ready; break; fi
+            if [ "$(field .skipped)" = true ]; then state=skipped; break; fi
+            if [ "$MODE" = preview ]; then state=preview; break; fi
+          done
+          case "$state" in
+            ready) ;;
+            skipped|preview) echo "Nothing more to do today ($state)."; exit 0 ;;
+            *) echo "::error::Sprint close did not finish after 6 calls"; exit 1 ;;
+          esac
+
+          # 2. Sync the closed sprint (previous) and the new one (current).
+          #    Retry while another sync holds the lock.
+          for target in previous current; do
+            ok=false
+            for try in 1 2 3; do
+              code=$(call "/api/cron/sync-$target-sprint")
+              echo "sync $target: HTTP $code"
+              jq -c '{sprintName, success, skipped, reason, totalTasks, error}' resp.json 2>/dev/null \
+                || head -c 300 resp.json || true
+              if [ "$code" = 200 ] && ! [[ "$(field .reason)" == *"already running"* ]]; then ok=true; break; fi
+              sleep 30
+            done
+            if [ "$ok" != true ]; then
+              echo "::error::Sync of the $target sprint failed; the summary was not posted (the next run retries)"
+              exit 1
+            fi
+          done
+
+          # 3. Post the Sprint Summary.
+          code=$(call "/api/cron/sprint-summary")
+          echo "summary: HTTP $code"
+          jq -c '{sprintId, success, skipped, reason, reused, commentsPosted, error}' resp.json 2>/dev/null \
+            || head -c 300 resp.json || true
+          test "$code" = 200

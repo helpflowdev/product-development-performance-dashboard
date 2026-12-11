@@ -9,6 +9,8 @@
  * Computed by `src/lib/sprint-summary-engine.ts`.
  */
 
+import type { SprintCloseReportLists } from './sprint-close';
+
 /** A single task shown as a hyperlinked title. */
 export interface TaskRef {
   title: string;
@@ -95,6 +97,11 @@ export interface SprintSummaryResponse {
   // failed (bad key, model issue, timeout). null when no key is set (expected) or
   // when generation succeeded.
   focusSummaryError: string | null;
+
+  // From the Sprint Close Log (src/lib/sprint-close-report.ts): tasks the
+  // end-of-sprint run moved to another sprint, flagged for review, or failed to
+  // move. Attached by the routes; null when no sprint close ran for this sprint.
+  sprintClose: SprintCloseReportLists | null;
 
   // Set when the next sprint can't be resolved (e.g. not yet synced). Carry-over
   // detection can't run without it, so carriedOver falls back to empty.

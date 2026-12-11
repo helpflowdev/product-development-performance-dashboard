@@ -950,3 +950,173 @@ export async function fetchSprintAsanaData(
   }
   return { projectUrl, projectGid: project.gid, dueByLink };
 }
+
+// ─── Sprint Close (end-of-sprint task review and moves) ──────────────────────
+// Used by src/lib/sprint-close-asana.ts. Reads retry once or twice on HTTP 429
+// and otherwise throw, so a failed read can never be mistaken for "no activity".
+
+async function asanaGetJson<T>(url: string): Promise<{ data: T; next_page?: { uri: string } | null }> {
+  for (let attempt = 0; ; attempt++) {
+    const response = await fetch(url, { method: 'GET', headers: getHeaders() });
+    if (response.status === 429 && attempt < 2) {
+      const retryAfter = Number(response.headers.get('Retry-After')) || 2;
+      await sleep(Math.min(retryAfter, 10) * 1000);
+      continue;
+    }
+    if (!response.ok) {
+      const text = await response.text();
+      throw new Error(`Asana ${response.status}: ${text.slice(0, 200)}`);
+    }
+    return response.json();
+  }
+}
+
+/** Follow next_page links up to `maxPages`. */
+async function asanaGetAllPages<T>(url: string, maxPages: number): Promise<T[]> {
+  const all: T[] = [];
+  let next: string | null = url;
+  for (let page = 0; next && page < maxPages; page++) {
+    const res: { data: T[]; next_page?: { uri: string } | null } = await asanaGetJson<T[]>(next);
+    all.push(...res.data);
+    next = res.next_page ? res.next_page.uri : null;
+  }
+  return all;
+}
+
+/** A sprint task with what the sprint close rules look at. */
+export interface CloseTaskRaw {
+  gid: string;
+  name: string;
+  permalink_url: string;
+  assignee: { name: string } | null;
+  completed: boolean;
+  due_on: string | null;
+  num_subtasks?: number;
+  parent: { gid: string } | null;
+  memberships?: Array<{
+    project?: { gid: string; name: string } | null;
+    section?: { gid: string; name: string } | null;
+  }>;
+  custom_fields?: Array<{
+    name: string;
+    number_value?: number | null;
+    enum_value?: { name: string } | null;
+  }>;
+}
+
+const CLOSE_TASK_FIELDS = [
+  'name',
+  'permalink_url',
+  'assignee.name',
+  'completed',
+  'due_on',
+  'num_subtasks',
+  'parent.gid',
+  'memberships.project.name',
+  'memberships.section.name',
+  'custom_fields.name',
+  'custom_fields.number_value',
+  'custom_fields.enum_value.name',
+].join(',');
+
+/** Every task in a sprint project (up to 3,000), with close-relevant fields. */
+export async function fetchSprintTasksForClose(projectGid: string): Promise<CloseTaskRaw[]> {
+  return asanaGetAllPages<CloseTaskRaw>(
+    `${ASANA_BASE_URL}/projects/${projectGid}/tasks?opt_fields=${CLOSE_TASK_FIELDS}&limit=100`,
+    30,
+  );
+}
+
+/** One task, re-read just before Apply acts on it. */
+export async function fetchTaskForClose(taskGid: string): Promise<CloseTaskRaw> {
+  const res = await asanaGetJson<CloseTaskRaw>(
+    `${ASANA_BASE_URL}/tasks/${taskGid}?opt_fields=${CLOSE_TASK_FIELDS}`,
+  );
+  return res.data;
+}
+
+export interface CloseStory {
+  resource_subtype?: string;
+  text?: string;
+}
+
+/** A task's activity feed (comments, project add/remove events), up to 300 stories. */
+export async function fetchTaskStoriesForClose(taskGid: string): Promise<CloseStory[]> {
+  return asanaGetAllPages<CloseStory>(
+    `${ASANA_BASE_URL}/tasks/${taskGid}/stories?opt_fields=resource_subtype,text&limit=100`,
+    3,
+  );
+}
+
+export interface CloseSubtask {
+  completed: boolean;
+  custom_fields?: Array<{ name: string; number_value?: number | null }>;
+}
+
+/** A task's direct subtasks: whether each is done, and its Hrs Actual. */
+export async function fetchSubtasksForClose(taskGid: string): Promise<CloseSubtask[]> {
+  return asanaGetAllPages<CloseSubtask>(
+    `${ASANA_BASE_URL}/tasks/${taskGid}/subtasks?opt_fields=completed,custom_fields.name,custom_fields.number_value&limit=100`,
+    3,
+  );
+}
+
+/** A project's sections, so a moved task can land in the section of the same name. */
+export async function fetchProjectSections(
+  projectGid: string,
+): Promise<Array<{ gid: string; name: string }>> {
+  return asanaGetAllPages<{ gid: string; name: string }>(
+    `${ASANA_BASE_URL}/projects/${projectGid}/sections?opt_fields=name&limit=100`,
+    3,
+  );
+}
+
+export interface AsanaWriteResult {
+  ok: boolean;
+  error?: string;
+}
+
+async function asanaPost(url: string, data: Record<string, string>): Promise<AsanaWriteResult> {
+  for (let attempt = 0; ; attempt++) {
+    try {
+      const response = await fetch(url, {
+        method: 'POST',
+        headers: getHeaders(),
+        body: JSON.stringify({ data }),
+      });
+      if (response.status === 429 && attempt < 2) {
+        const retryAfter = Number(response.headers.get('Retry-After')) || 2;
+        await sleep(Math.min(retryAfter, 10) * 1000);
+        continue;
+      }
+      if (response.ok) return { ok: true };
+      const text = await response.text();
+      return { ok: false, error: `HTTP ${response.status}: ${text.slice(0, 200)}` };
+    } catch (e) {
+      return { ok: false, error: String(e) };
+    }
+  }
+}
+
+/**
+ * Add an existing task to a project, optionally into one of its sections. The
+ * task itself is untouched (same record, comments, subtasks, history). Never
+ * throws: the result says what happened.
+ */
+export async function addTaskToProjectSection(
+  taskGid: string,
+  projectGid: string,
+  sectionGid?: string,
+): Promise<AsanaWriteResult> {
+  const data: Record<string, string> = { project: projectGid };
+  if (sectionGid) data.section = sectionGid;
+  return asanaPost(`${ASANA_BASE_URL}/tasks/${taskGid}/addProject`, data);
+}
+
+/** Remove a task from one project (the task and its other projects stay). Never throws. */
+export async function removeTaskFromProject(
+  taskGid: string,
+  projectGid: string,
+): Promise<AsanaWriteResult> {
+  return asanaPost(`${ASANA_BASE_URL}/tasks/${taskGid}/removeProject`, { project: projectGid });
+}

@@ -15,6 +15,7 @@ const NAV_ITEMS: NavItem[] = [
   { label: 'Sprint Completion Rate', href: '/completion-rate', icon: '✅' },
   { label: 'Individual Completion Rate', href: '/individual-cr', icon: '👤' },
   { label: 'Sprint Planning Hours', href: '/sprint-planning', icon: '🗓️' },
+  { label: 'Sprint Close', href: '/sprint-close', icon: '🔀' },
   { label: 'Sprint Summary', href: '/sprint-summary', icon: '📝' },
   { label: 'Weekly Scorecard', href: '/scorecard', icon: '🗒️' },
   // Future sections

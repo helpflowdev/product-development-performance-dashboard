@@ -89,7 +89,7 @@ interface MutableAssignee {
  * Resolve a row's display assignee (canonical NAME_ORDER name, else email or
  * capitalized first name, else "Unknown") — ported from the macro.
  */
-function resolveAssignee(assigneeFullName: string): string {
+export function resolveAssignee(assigneeFullName: string): string {
   if (!assigneeFullName) return 'Unknown';
 
   const words = assigneeFullName.toLowerCase().trim().split(/\s+/);
@@ -114,7 +114,7 @@ function canonicalOrder(names: Iterable<string>): string[] {
 }
 
 /** Group {assignee, ref} pairs into per-assignee task groups in canonical order. */
-function groupByAssignee(
+export function groupByAssignee(
   items: { assignee: string; ref: TaskRef }[],
 ): AssigneeTaskGroup[] {
   const map = new Map<string, TaskRef[]>();
@@ -272,6 +272,8 @@ export function computeSprintSummary(
     // Attached by the route after an async Gemini call (pure engine stays sync).
     focusSummary: null,
     focusSummaryError: null,
+    // Attached by the route from the Sprint Close Log (engine stays pure).
+    sprintClose: null,
     warning: nextSprintName
       ? null
       : 'Next sprint not found — carry-over detection is off until the next sprint is synced into the data.',
