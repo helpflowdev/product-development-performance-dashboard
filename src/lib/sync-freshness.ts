@@ -10,6 +10,21 @@
  */
 export const STALE_AFTER_MIN = 240;
 
+/**
+ * Opening the dashboard syncs the current sprint once its data is at least
+ * this old (src/lib/auto-sync.ts) — the same 3-hour cadence as the schedule,
+ * which GitHub often skips. The server checks this itself, so however many
+ * people open the dashboard, it never syncs more often than this.
+ */
+export const AUTO_SYNC_AFTER_MIN = 180;
+
+/** " (scheduled)" / " (manual)" / " (auto)" after the sync time, or nothing. */
+export function triggerLabel(trigger: string): string {
+  return trigger === 'scheduled' || trigger === 'manual' || trigger === 'auto'
+    ? ` (${trigger})`
+    : '';
+}
+
 export function formatAge(minutes: number): string {
   if (minutes < 1) return 'just now';
   if (minutes < 60) return `${minutes} min ago`;

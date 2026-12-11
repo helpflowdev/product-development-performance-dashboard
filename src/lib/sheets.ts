@@ -466,7 +466,7 @@ export async function recordSprintSync(
 
 export interface LastSync {
   at: string; // ISO, UTC
-  trigger: string; // "manual" | "scheduled"
+  trigger: string; // "manual" | "scheduled" | "auto"
 }
 
 /**
@@ -492,33 +492,30 @@ export async function getLastSync(sprintName: string): Promise<LastSync | null> 
   }
 }
 
-export interface LatestSync extends LastSync {
+export interface SyncLogEntry extends LastSync {
   sprint: string;
 }
 
 /**
- * The most recent successful sync of any sprint (the app-wide "last synced"
- * notice), or null when none is recorded or the Sync Log can't be read. Never
- * throws — every page shows this, so it must not break one.
+ * Every sprint's last successful sync (the Sync Log rows), for the app-wide
+ * "last synced" notice — or null when the Sync Log can't be read. Never throws:
+ * every page shows the notice, so it must not break one.
  */
-export async function getLatestSync(): Promise<LatestSync | null> {
+export async function readSyncLogEntries(): Promise<SyncLogEntry[] | null> {
   try {
     const sheets = google.sheets({ version: 'v4', auth: getReadAuth() });
     const res = await sheets.spreadsheets.values.get({
       spreadsheetId: process.env.GOOGLE_SHEET_ID!,
       range: `${SYNC_LOG}!A${SYNC_LOG_FIRST_SPRINT_ROW}:C`,
     });
-    let latest: LatestSync | null = null;
+    const entries: SyncLogEntry[] = [];
     for (const r of res.data.values ?? []) {
       const sprint = String(r[0] ?? '').trim();
       const at = String(r[1] ?? '');
-      const t = Date.parse(at);
-      if (!sprint || Number.isNaN(t)) continue;
-      if (!latest || t > Date.parse(latest.at)) {
-        latest = { sprint, at, trigger: String(r[2] ?? '') };
-      }
+      if (!sprint || Number.isNaN(Date.parse(at))) continue;
+      entries.push({ sprint, at, trigger: String(r[2] ?? '') });
     }
-    return latest;
+    return entries;
   } catch (err) {
     console.warn('[sheets] Could not read the Sync Log:', String(err));
     return null;
@@ -556,7 +553,7 @@ const CLOSE_LOG_HEADER = [
 export interface SprintCloseLogRow {
   loggedAt: string; // ISO, UTC
   sprint: string;
-  run: string; // e.g. "scheduled 2026-12-18T02:00:04Z" / "manual …"
+  run: string; // e.g. "scheduled 2026-12-18T02:17:04Z" / "manual …"
   taskGid: string;
   task: string;
   link: string;

@@ -63,10 +63,16 @@ The dashboards read the Google Sheet, which only changes when a sync runs:
   its end date, so late completions still count. The workflow calls the production
   dashboard's `/api/cron/sync-*-sprint` endpoints. It runs from GitHub because the
   Vercel plan only allows daily crons, and it can also be run by hand from the
-  repo's Actions tab.
+  repo's Actions tab. GitHub skips many of these runs (in Dec 2026 only 1–2 of the
+  8 daily runs started), so the next item backs it up.
+- **Automatic, on open** — when someone opens the dashboard and the current
+  sprint's last sync is 3 or more hours old, the notice at the top of the page
+  syncs it (`POST /api/auto-sync`, about 30 seconds) and then offers a reload.
+  The server re-checks the age first, so the current sprint is never synced more
+  often than every 3 hours however many people open the dashboard.
 - **Manual** — the Sync page, for any sprint, any time.
 
-Both use the same sync and share a run lock, so a scheduled run and a manual click
+All use the same sync and share a run lock, so a scheduled run and a manual click
 can't rewrite the sheet at the same time (the second one is told to retry). The
 lock and each sprint's last successful sync time live in a **Sync Log** tab the sync
 creates on first run. The burndown shows that date and time (and whether it was
@@ -76,8 +82,10 @@ old, so a missed sync shows instead of looking like missing work.
 Only tasks that are members of the sprint project are synced. A subtask under a
 sprint task isn't synced unless it is also added to the sprint project itself.
 
-Every page shows a **last synced** notice at the top (the most recent sync of any
-sprint, from the Sync Log), amber after 4 hours like the burndown's line.
+Every page shows a **last synced** notice at the top: the current sprint's last
+sync (or the most recent of any sprint when the current one hasn't been synced),
+from the Sync Log, and whether it was scheduled, manual or auto. It is amber
+after 4 hours like the burndown's line.
 
 ## Version
 
@@ -110,7 +118,7 @@ written to a **Sprint Close Log** tab in the sheet; the Sprint Summary reads its
 Moved / Needs Manual Review / Failed Moves lists from there.
 
 - **Scheduled** (`.github/workflows/sprint-close.yml`) — the day after a sprint
-  ends, 6:00 PM PST: close the sprint, sync both sprints, post the Sprint Summary
+  ends, 6:17 PM PST: close the sprint, sync both sprints, post the Sprint Summary
   (AI focus note as written). The repo variable `SPRINT_CLOSE_MODE` sets the mode:
   `preview` (default) only logs what it would do; `apply` does it. Each sprint is
   closed and reported once; a missed run catches up within 3 days.

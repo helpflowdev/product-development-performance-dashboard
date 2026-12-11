@@ -20,7 +20,7 @@ import { sendSprintSummaryToAsana } from './sprint-summary-asana';
 import { SprintProject } from '@/types/sprint-close';
 
 /**
- * Scheduled end-of-sprint run — the day after a sprint ends, 6:00 PM PST
+ * Scheduled end-of-sprint run — the day after a sprint ends, 6:17 PM PST
  * (.github/workflows/sprint-close.yml). Two endpoints, called in order with the
  * existing syncs in between, because each request must finish within 60s:
  *

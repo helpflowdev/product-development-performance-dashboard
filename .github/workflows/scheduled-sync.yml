@@ -13,6 +13,9 @@
 #
 # Note: GitHub disables scheduled workflows in public repos after 60 days with no
 # repository activity. Re-enable it from the Actions tab if that ever happens.
+# GitHub also skips many scheduled runs (Dec 2026: 1–2 of 8 a day started), so
+# the dashboard syncs the current sprint itself when someone opens it and the
+# data is 3+ hours old (src/lib/auto-sync.ts).
 name: Scheduled Asana sync
 
 on:

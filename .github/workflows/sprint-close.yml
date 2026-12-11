@@ -1,5 +1,5 @@
 # End-of-sprint close + Sprint Summary, once per sprint: the day after a sprint
-# ends, at 6:00 PM PST (02:00 UTC). See src/lib/sprint-close-scheduled.ts.
+# ends, at 6:17 PM PST (02:17 UTC). See src/lib/sprint-close-scheduled.ts.
 #
 # Runs every day; the dashboard decides whether a sprint ended yesterday (or in
 # the two days before, to catch up a missed run) and does nothing otherwise.
@@ -18,13 +18,15 @@
 # Secrets: CRON_SECRET (if set in Vercel) and SPRINT_CLOSE_PASSCODE (same value
 # as in Vercel; needed for apply).
 #
-# GitHub may start scheduled runs some minutes late, and disables scheduled
-# workflows in public repos after 60 days without repository activity.
+# GitHub may start scheduled runs late or skip them (runs at the top of the hour
+# are skipped most, hence :17), and disables scheduled workflows in public repos
+# after 60 days without repository activity. A skipped day is caught up by the
+# next day's run.
 name: Sprint close and summary
 
 on:
   schedule:
-    - cron: '0 2 * * *'
+    - cron: '17 2 * * *'
   workflow_dispatch:
     inputs:
       mode:

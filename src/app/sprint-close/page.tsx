@@ -19,7 +19,7 @@ import {
  * Sprint Close — end-of-sprint task review (Use Case "Automate End-of-Sprint
  * Reporting and Task Management"). Preview what the rules would do, apply it
  * with the passcode, sync both sprints, then send the Sprint Summary.
- * The same run happens on its own the day after a sprint ends at 6:00 PM PST.
+ * The same run happens on its own the day after a sprint ends at 6:17 PM PST.
  */
 
 const GROUPS: Array<{ action: CloseAction; title: string; note: string; accent: string }> = [
@@ -327,7 +327,7 @@ export default function SprintClosePage() {
           <p className="mt-1 text-sm text-slate-400">
             Sorts a finished sprint&apos;s tasks: moves recurring and not-started tasks to the
             sprint of their due date, carries started work over to the next sprint, and lists
-            what needs a person. Runs on its own the day after a sprint ends at 6:00 PM PST. Use
+            what needs a person. Runs on its own the day after a sprint ends at 6:17 PM PST. Use
             this page to check it first or to run it by hand.
           </p>
         </div>

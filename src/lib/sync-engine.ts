@@ -22,8 +22,11 @@ import { AsanaTask, SyncResult } from '@/types/sync';
 
 type LogFn = (message: string) => void;
 
-/** What started a sync — recorded in the Sync Log next to the sync time. */
-export type SyncTrigger = 'manual' | 'scheduled';
+/**
+ * What started a sync — recorded in the Sync Log next to the sync time.
+ * "auto" = someone opened the dashboard while the data was old (src/lib/auto-sync.ts).
+ */
+export type SyncTrigger = 'manual' | 'scheduled' | 'auto';
 
 /**
  * A run lock older than this is treated as abandoned. The sync routes cap at

@@ -11,7 +11,7 @@ import { BurndownChart } from '@/components/burndown/BurndownChart';
 import { BurndownTable } from '@/components/burndown/BurndownTable';
 import { QALogPanel } from '@/components/burndown/QALogPanel';
 import { BurndownInfoButton } from '@/components/burndown/BurndownInfoButton';
-import { STALE_AFTER_MIN, formatAge } from '@/lib/sync-freshness';
+import { STALE_AFTER_MIN, formatAge, triggerLabel } from '@/lib/sync-freshness';
 
 
 /**
@@ -49,12 +49,7 @@ function SyncFreshness({
     minute: '2-digit',
     timeZoneName: 'short',
   });
-  const how =
-    lastSync.trigger === 'scheduled'
-      ? ' (scheduled)'
-      : lastSync.trigger === 'manual'
-        ? ' (manual)'
-        : '';
+  const how = triggerLabel(lastSync.trigger);
 
   return (
     <p className={`text-sm ${stale ? 'text-amber-300' : 'text-slate-300'}`}>
